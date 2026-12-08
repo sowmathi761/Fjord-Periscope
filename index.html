@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0921: Fjord Periscope</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <canvas id="game-canvas" width="1200" height="720" aria-label="Fjord Periscope Game Canvas"></canvas>
+
+      <!-- Live In-Game HUD -->
+      <div id="hud-overlay" class="hidden">
+        <div class="hud-top-bar">
+          <div class="hud-group hud-left">
+            <div class="hud-card" id="hud-level-card">
+              <span class="hud-label">SECTOR</span>
+              <span class="hud-value" id="hud-level-name">Level 1 – Periscope Training</span>
+              <span class="difficulty-pill easy" id="hud-difficulty">Easy</span>
+            </div>
+            <div class="hud-card" id="hud-timer-card">
+              <span class="hud-label" id="hud-timer-label">ELAPSED</span>
+              <span class="hud-value mono" id="hud-timer">00:00.0</span>
+            </div>
+          </div>
+
+          <div class="hud-group hud-center">
+            <div class="hud-card friction-card" id="hud-friction-card">
+              <span class="hud-label">ROOM FRICTION [SPACE]</span>
+              <span class="hud-value" id="hud-friction-state">HIGH FRICTION · ANCHORED</span>
+              <span class="zone-pill hidden" id="hud-zone-badge">ZONE: NORMAL</span>
+            </div>
+          </div>
+
+          <div class="hud-group hud-right">
+            <div class="hud-card prism-card">
+              <span class="hud-label">PRISM STALK [A/D · ARROWS · DRAG]</span>
+              <div class="prism-row">
+                <div id="hud-prism-tabs" class="prism-tabs"></div>
+                <span class="hud-value mono" id="hud-prism-angle">0°</span>
+              </div>
+            </div>
+            <div class="hud-actions">
+              <button class="icon-btn" id="btn-sound" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+              <button class="icon-btn" id="btn-restart-hud" title="Restart Level (R)" aria-label="Restart Level">↻</button>
+              <button class="icon-btn" id="btn-pause-hud" title="Pause Game (ESC)" aria-label="Pause Game">⏸</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-bottom-bar">
+          <div class="objective-banner" id="hud-objective">
+            <span class="status-dot" id="hud-beam-dot"></span>
+            <span id="hud-objective-text">Rotate prism stalks to illuminate the safe corridor and reach the Exit Beacon.</span>
+          </div>
+          <div class="controls-strip">
+            <span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Rotate</span>
+            <span><kbd>Click &amp; Drag</kbd> Aim Prism</span>
+            <span><kbd>Space</kbd> Friction State</span>
+            <span><kbd>Tab</kbd> Next Prism</span>
+            <span><kbd>R</kbd> Restart</span>
+            <span><kbd>ESC</kbd> Pause</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Menu -->
+      <section id="menu-screen" class="screen-overlay active">
+        <div class="panel menu-panel">
+          <div class="eyebrow">SECTOR G0921 · ARCTIC OPTICS EXPEDITION</div>
+          <h1 class="game-title">FJORD PERISCOPE</h1>
+          <p class="game-subtitle">
+            Operate glacier-floe periscope rigs across treacherous frozen fjords. Redirect light beams around
+            icebergs, reveal safe corridors past patrolling sentries, and master high &amp; zero-friction physics.
+          </p>
+
+          <div class="menu-buttons">
+            <button class="btn btn-primary" id="btn-play">Launch Expedition</button>
+            <button class="btn btn-secondary" id="btn-level-select">Select Fjord Level (1–4)</button>
+          </div>
+
+          <div class="controls-grid">
+            <div class="control-item"><strong>A / D or ← / →</strong><span>Rotate selected prism stalk</span></div>
+            <div class="control-item"><strong>Mouse Click &amp; Drag</strong><span>Select &amp; aim prism mechanisms</span></div>
+            <div class="control-item"><strong>Spacebar</strong><span>Toggle High / Zero friction state</span></div>
+            <div class="control-item"><strong>R / ESC</strong><span>Instant restart / Pause menu</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4-Level Selection Screen -->
+      <section id="level-select-screen" class="screen-overlay">
+        <div class="panel wide-panel">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">NAVIGATION CHART</div>
+              <h2>Select Fjord Channel</h2>
+            </div>
+            <button class="btn btn-ghost" id="btn-back-menu">← Main Menu</button>
+          </div>
+          <div id="level-cards-grid" class="level-cards-grid"></div>
+        </div>
+      </section>
+
+      <!-- Pause Menu -->
+      <section id="pause-screen" class="screen-overlay">
+        <div class="panel compact-panel">
+          <div class="eyebrow">EXPEDITION PAUSED</div>
+          <h2>Periscope Standby</h2>
+          <p id="pause-level-label" class="muted-text">Level 1 – Periscope Training</p>
+          <div class="menu-buttons">
+            <button class="btn btn-primary" id="btn-resume">Resume (ESC)</button>
+            <button class="btn btn-secondary" id="btn-restart-pause">Restart Level (R)</button>
+            <button class="btn btn-ghost" id="btn-pause-levels">Level Select</button>
+            <button class="btn btn-ghost" id="btn-pause-menu">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Completion Screen -->
+      <section id="complete-screen" class="screen-overlay">
+        <div class="panel compact-panel">
+          <div class="eyebrow">CHANNEL CLEARED</div>
+          <h2 id="complete-title">Fjord Cleared!</h2>
+          <div class="stats-row" id="complete-stats"></div>
+          <div class="menu-buttons">
+            <button class="btn btn-primary" id="btn-next-level">Next Fjord Level →</button>
+            <button class="btn btn-secondary" id="btn-replay-complete">Replay Level</button>
+            <button class="btn btn-ghost" id="btn-complete-levels">Level Select</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game-Over Screen -->
+      <section id="gameover-screen" class="screen-overlay">
+        <div class="panel compact-panel danger-panel">
+          <div class="eyebrow danger-text">RIG COMPROMISED</div>
+          <h2>Expedition Failed</h2>
+          <p id="gameover-reason" class="reason-text">Your glacier-floe rig collided with a calving iceberg.</p>
+          <div class="menu-buttons">
+            <button class="btn btn-primary" id="btn-retry">Retry Level (R)</button>
+            <button class="btn btn-secondary" id="btn-gameover-levels">Level Select</button>
+            <button class="btn btn-ghost" id="btn-gameover-menu">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Special Final Victory Screen -->
+      <section id="victory-screen" class="screen-overlay">
+        <div class="panel wide-panel victory-panel">
+          <div class="eyebrow aurora-text">ALL FOUR FJORDS CONQUERED</div>
+          <h2 class="victory-title">G0921: Fjord Mastered!</h2>
+          <p class="game-subtitle">
+            Your glacier-floe periscope rig navigated the final aurora storm, outmaneuvered every sentry and calving
+            iceberg, and brought the optical beacon safely across the frozen sea.
+          </p>
+          <div id="victory-summary" class="victory-summary"></div>
+          <div class="menu-buttons horizontal">
+            <button class="btn btn-primary" id="btn-victory-replay">Play Again (Level 1)</button>
+            <button class="btn btn-secondary" id="btn-victory-levels">Level Select</button>
+            <button class="btn btn-ghost" id="btn-victory-menu">Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script defer src="src/config.js"></script>
+</body>
+</html>
