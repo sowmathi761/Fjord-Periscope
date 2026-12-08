@@ -122,6 +122,7 @@
 
       if (this.environment) {
         this.environment.render(ctx, w, h);
+        this.environment.renderSnow(ctx);
       } else {
         const grad = ctx.createLinearGradient(0, 0, 0, h);
         grad.addColorStop(0, '#0c2740');
