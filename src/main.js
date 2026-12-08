@@ -27,6 +27,36 @@
       this.rafId = null;
 
       this.environment = FP.Environment ? new FP.Environment() : null;
+      this.frictionState = FP.CONFIG.FRICTION_STATES.HIGH;
+      this.input = FP.InputManager
+        ? new FP.InputManager(this.canvasEl, this.renderer, {
+            onPauseToggle: () => {
+              if (this.state === STATES.PLAYING || this.state === STATES.PAUSED) {
+                this.togglePause();
+              }
+            },
+            onRestart: () => {
+              if (
+                this.state === STATES.PLAYING ||
+                this.state === STATES.PAUSED ||
+                this.state === STATES.GAME_OVER
+              ) {
+                this.startLevel(this.currentLevelIndex);
+              }
+            },
+            onToggleFriction: () => {
+              if (this.state === STATES.PLAYING) {
+                this.toggleFrictionState();
+              }
+            },
+            onCyclePrism: (dir) => this.cycleSelectedPrism && this.cycleSelectedPrism(dir),
+            onSelectPrismIndex: (idx) => this.selectPrism && this.selectPrism(idx),
+            onPointerDown: (pos) => this.handleCanvasPointerDown && this.handleCanvasPointerDown(pos),
+            onPointerMove: (pos, isDown) =>
+              this.handleCanvasPointerMove && this.handleCanvasPointerMove(pos, isDown),
+            onPointerUp: () => this.handleCanvasPointerUp && this.handleCanvasPointerUp(),
+          })
+        : null;
       this.screens = {
         MENU: document.getElementById('menu-screen'),
         LEVEL_SELECT: document.getElementById('level-select-screen'),
@@ -87,9 +117,23 @@
       }
     }
 
+    toggleFrictionState() {
+      const { HIGH, ZERO } = FP.CONFIG.FRICTION_STATES;
+      this.frictionState = this.frictionState === HIGH ? ZERO : HIGH;
+      if (this.environment) {
+        this.environment.setFrictionState(this.frictionState);
+      }
+    }
+
     startLevel(index) {
       this.currentLevelIndex = index;
       this.elapsedTime = 0;
+      this.frictionState = FP.CONFIG.FRICTION_STATES.HIGH;
+      if (this.input) this.input.clearHeldKeys();
+      if (this.environment) {
+        this.environment.setTheme(index + 1);
+        this.environment.setFrictionState(this.frictionState);
+      }
       this.setState(STATES.PLAYING);
     }
 
