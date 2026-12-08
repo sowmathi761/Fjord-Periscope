@@ -28,6 +28,9 @@
 
       this.environment = FP.Environment ? new FP.Environment() : null;
       this.frictionState = FP.CONFIG.FRICTION_STATES.HIGH;
+      this.prisms = [];
+      this.selectedPrismIndex = 0;
+      this.draggingPrismIndex = -1;
       this.input = FP.InputManager
         ? new FP.InputManager(this.canvasEl, this.renderer, {
             onPauseToggle: () => {
@@ -129,12 +132,52 @@
       this.currentLevelIndex = index;
       this.elapsedTime = 0;
       this.frictionState = FP.CONFIG.FRICTION_STATES.HIGH;
+      this.draggingPrismIndex = -1;
       if (this.input) this.input.clearHeldKeys();
       if (this.environment) {
         this.environment.setTheme(index + 1);
         this.environment.setFrictionState(this.frictionState);
       }
       this.setState(STATES.PLAYING);
+    }
+
+    selectPrism(index) {
+      if (!this.prisms.length) return;
+      const clamped = ((index % this.prisms.length) + this.prisms.length) % this.prisms.length;
+      this.selectedPrismIndex = clamped;
+      this.prisms.forEach((p, idx) => {
+        p.selected = idx === clamped;
+      });
+    }
+
+    cycleSelectedPrism(dir) {
+      if (!this.prisms.length || this.state !== STATES.PLAYING) return;
+      this.selectPrism(this.selectedPrismIndex + dir);
+    }
+
+    handleCanvasPointerDown(pos) {
+      if (this.state !== STATES.PLAYING) return;
+      for (let i = 0; i < this.prisms.length; i++) {
+        if (this.prisms[i].containsPoint(pos.x, pos.y)) {
+          this.selectPrism(i);
+          this.draggingPrismIndex = i;
+          return;
+        }
+      }
+    }
+
+    handleCanvasPointerMove(pos, isDown) {
+      if (this.state !== STATES.PLAYING) return;
+      this.prisms.forEach((p) => {
+        p.hovered = p.containsPoint(pos.x, pos.y);
+      });
+      if (!isDown) {
+        this.draggingPrismIndex = -1;
+      }
+    }
+
+    handleCanvasPointerUp() {
+      this.draggingPrismIndex = -1;
     }
 
     startLoop() {
@@ -155,6 +198,14 @@
       }
       if (this.state === STATES.PLAYING) {
         this.elapsedTime += dt;
+        const rotDir = this.input ? this.input.getRotationInput() : 0;
+        this.prisms.forEach((p, idx) => {
+          const isDragged = idx === this.draggingPrismIndex && this.input && this.input.pointer.isDown;
+          if (isDragged) {
+            p.aimAtPoint(this.input.pointer.x, this.input.pointer.y, dt, this.frictionState);
+          }
+          p.update(dt, rotDir, this.frictionState, isDragged);
+        });
       }
     }
 
@@ -166,6 +217,9 @@
 
       if (this.environment) {
         this.environment.render(ctx, w, h);
+        for (const p of this.prisms) {
+          p.render(ctx, this.frictionState);
+        }
         this.environment.renderSnow(ctx);
       } else {
         const grad = ctx.createLinearGradient(0, 0, 0, h);
