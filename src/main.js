@@ -27,6 +27,8 @@
       this.rafId = null;
 
       this.environment = FP.Environment ? new FP.Environment() : null;
+      this.optics = FP.OpticsEngine ? new FP.OpticsEngine() : null;
+      this.lightTrace = { segments: [], hitBeacon: false };
       this.frictionState = FP.CONFIG.FRICTION_STATES.HIGH;
       this.prisms = [];
       this.selectedPrismIndex = 0;
