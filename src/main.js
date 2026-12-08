@@ -1,0 +1,141 @@
+/**
+ * G0921: Fjord Periscope - Core Game Loop & Screen State Machine
+ */
+(function (FP) {
+  const STATES = {
+    MENU: 'MENU',
+    LEVEL_SELECT: 'LEVEL_SELECT',
+    PLAYING: 'PLAYING',
+    PAUSED: 'PAUSED',
+    LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+    GAME_OVER: 'GAME_OVER',
+    VICTORY: 'VICTORY',
+  };
+
+  class Game {
+    constructor() {
+      this.canvasEl = document.getElementById('game-canvas');
+      this.renderer = new FP.CanvasRenderer(
+        this.canvasEl,
+        FP.CONFIG.LOGICAL_WIDTH,
+        FP.CONFIG.LOGICAL_HEIGHT
+      );
+      this.state = STATES.MENU;
+      this.currentLevelIndex = 0;
+      this.elapsedTime = 0;
+      this.lastTimestamp = 0;
+      this.rafId = null;
+
+      this.environment = FP.Environment ? new FP.Environment() : null;
+      this.screens = {
+        MENU: document.getElementById('menu-screen'),
+        LEVEL_SELECT: document.getElementById('level-select-screen'),
+        PAUSED: document.getElementById('pause-screen'),
+        LEVEL_COMPLETE: document.getElementById('complete-screen'),
+        GAME_OVER: document.getElementById('gameover-screen'),
+        VICTORY: document.getElementById('victory-screen'),
+      };
+      this.hudOverlay = document.getElementById('hud-overlay');
+
+      this.bindMenuButtons();
+      this.setState(STATES.MENU);
+      this.startLoop();
+    }
+
+    bindMenuButtons() {
+      const on = (id, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', fn);
+      };
+      on('btn-play', () => this.startLevel(0));
+      on('btn-level-select', () => this.setState(STATES.LEVEL_SELECT));
+      on('btn-back-menu', () => this.setState(STATES.MENU));
+      on('btn-resume', () => this.setState(STATES.PLAYING));
+      on('btn-pause-hud', () => this.togglePause());
+      on('btn-pause-levels', () => this.setState(STATES.LEVEL_SELECT));
+      on('btn-pause-menu', () => this.setState(STATES.MENU));
+      on('btn-restart-hud', () => this.startLevel(this.currentLevelIndex));
+      on('btn-restart-pause', () => this.startLevel(this.currentLevelIndex));
+      on('btn-retry', () => this.startLevel(this.currentLevelIndex));
+      on('btn-gameover-levels', () => this.setState(STATES.LEVEL_SELECT));
+      on('btn-gameover-menu', () => this.setState(STATES.MENU));
+      on('btn-complete-levels', () => this.setState(STATES.LEVEL_SELECT));
+      on('btn-victory-levels', () => this.setState(STATES.LEVEL_SELECT));
+      on('btn-victory-menu', () => this.setState(STATES.MENU));
+      on('btn-victory-replay', () => this.startLevel(0));
+    }
+
+    setState(nextState) {
+      this.state = nextState;
+      Object.entries(this.screens).forEach(([key, el]) => {
+        if (!el) return;
+        el.classList.toggle('active', key === nextState);
+      });
+      if (this.hudOverlay) {
+        this.hudOverlay.classList.toggle(
+          'hidden',
+          nextState !== STATES.PLAYING && nextState !== STATES.PAUSED
+        );
+      }
+    }
+
+    togglePause() {
+      if (this.state === STATES.PLAYING) {
+        this.setState(STATES.PAUSED);
+      } else if (this.state === STATES.PAUSED) {
+        this.setState(STATES.PLAYING);
+      }
+    }
+
+    startLevel(index) {
+      this.currentLevelIndex = index;
+      this.elapsedTime = 0;
+      this.setState(STATES.PLAYING);
+    }
+
+    startLoop() {
+      const step = (timestamp) => {
+        if (!this.lastTimestamp) this.lastTimestamp = timestamp;
+        const dt = Math.min((timestamp - this.lastTimestamp) / 1000, 0.05);
+        this.lastTimestamp = timestamp;
+        this.update(dt);
+        this.render();
+        this.rafId = requestAnimationFrame(step);
+      };
+      this.rafId = requestAnimationFrame(step);
+    }
+
+    update(dt) {
+      if (this.environment) {
+        this.environment.update(dt);
+      }
+      if (this.state === STATES.PLAYING) {
+        this.elapsedTime += dt;
+      }
+    }
+
+    render() {
+      this.renderer.beginFrame();
+      const ctx = this.renderer.ctx;
+      const w = FP.CONFIG.LOGICAL_WIDTH;
+      const h = FP.CONFIG.LOGICAL_HEIGHT;
+
+      if (this.environment) {
+        this.environment.render(ctx, w, h);
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#0c2740');
+        grad.addColorStop(1, '#04101c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      this.renderer.endFrame();
+    }
+  }
+
+  FP.STATES = STATES;
+  window.addEventListener('DOMContentLoaded', () => {
+    FP.game = new Game();
+  });
+})((window.FjordPeriscope = window.FjordPeriscope || {}));
